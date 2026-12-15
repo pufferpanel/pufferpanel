@@ -3,13 +3,16 @@ package pufferpanel
 import (
 	"net/http"
 	"path/filepath"
+	"time"
 
 	"github.com/cavaliergopher/grab/v3"
 	"github.com/mholt/archiver/v3"
 	"github.com/pufferpanel/pufferpanel/v3/files"
 )
 
-var httpClient = &http.Client{}
+var httpClient = &http.Client{
+	Timeout: time.Second * 30,
+}
 
 func Http() *http.Client {
 	return httpClient

@@ -158,7 +158,7 @@ func (sfp *fileServer) OpenFile(path string, flags int, mode os.FileMode) (*os.F
 		var rootFd = getFd(sfp.root)
 		var previousFd = rootFd
 		for _, v := range parts[:len(parts)-1] {
-			fd, err = unix.Openat(previousFd, v, unix.O_NOFOLLOW|unix.O_PATH, sys.SyscallMode(0))
+			fd, err = unix.Openat(previousFd, v, unix.O_NOFOLLOW|unix.O_PATH|unix.O_DIRECTORY, sys.SyscallMode(0))
 			if previousFd != rootFd {
 				_ = unix.Close(previousFd)
 			}
@@ -335,13 +335,28 @@ func (sfp *fileServer) RemoveAll(path string) (err error) {
 }
 
 func (sfp *fileServer) Lstat(path string) (fs.FileInfo, error) {
-	//TODO: Revalidate this does not actually allow getting data about a symlink that isn't in the right path
-	return os.Lstat(filepath.Join(sfp.dir, prepPath(path)))
+	f, err := sfp.OpenFile(path, os.O_RDONLY, 0644)
+	defer utils.Close(f)
+	if err != nil {
+		return nil, err
+	}
+
+	stat := &unix.Stat_t{}
+	err = unix.Fstatat(getFd(f), "", stat, unix.AT_SYMLINK_NOFOLLOW|unix.AT_EMPTY_PATH)
+	if err != nil {
+		return nil, err
+	}
+	fi := NewFileInfo(f.Name(), stat)
+	return fi, nil
 }
 
 func (sfp *fileServer) Chmod(path string, mode os.FileMode) error {
-	//TODO: Revalidate this does not actually allow changing a file that isn't in our path
-	return os.Chmod(filepath.Join(sfp.dir, prepPath(path)), mode)
+	f, e := sfp.OpenFile(path, os.O_RDONLY, mode)
+	defer utils.Close(f)
+	if e != nil {
+		return e
+	}
+	return unix.Fchmod(getFd(f), uint32(mode))
 }
 
 func (sfp *fileServer) Copy(sourceFileServer FileServer, sourcePath, targetPath string) error {
@@ -404,7 +419,7 @@ func getFd(f *os.File) int {
 }
 
 func prepPath(path string) string {
-	path = filepath.Clean(path)
+	path = filepath.Clean("/" + path)
 	path = strings.TrimPrefix(path, "/")
 
 	if path == "." || path == "/" {

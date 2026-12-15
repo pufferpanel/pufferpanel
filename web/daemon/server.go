@@ -773,7 +773,7 @@ func deleteFile(c *gin.Context) {
 func postConsole(c *gin.Context) {
 	server := getServerFromGin(c)
 
-	d, err := io.ReadAll(c.Request.Body)
+	d, err := io.ReadAll(io.LimitReader(c.Request.Body, utils.Data1MB))
 	if response.HandleError(c, err, http.StatusBadRequest) {
 		return
 	}
