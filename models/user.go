@@ -15,6 +15,7 @@ type User struct {
 	HashedPassword         string `gorm:"column:password;NOT NULL;size:200" json:"-" validate:"required,max=200"`
 	OtpSecret              string `gorm:"column:otp_secret;size:32" json:"-"`
 	OtpActive              bool   `gorm:"column:otp_active;not null;DEFAULT:0" json:"-"`
+	OtpLastValid           uint64 `gorm:"column:otp_last_valid" json:"-"`
 	AllowPasswordlessLogin bool   `gorm:"column:allow_passwordless_login;not null;DEFAULT:1" json:"-"`
 
 	CreatedAt time.Time `json:"-"`

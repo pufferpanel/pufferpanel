@@ -7,9 +7,11 @@ import (
 	"errors"
 	"image"
 	"image/png"
+	"math"
 	"math/big"
 	"net/http"
 	"strings"
+	"time"
 
 	webauthnProto "github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
@@ -112,6 +114,10 @@ func (us *User) ValidatePasswordLogin(email string, password string) (result Pas
 	return
 }
 
+func otpTimeStepCount(t time.Time) uint64 {
+	return uint64(math.Floor(float64(t.UTC().Unix()) / float64(30)))
+}
+
 func (us *User) ValidOtp(email string, token string) (user *models.User, err error) {
 	user = &models.User{
 		Email: email,
@@ -133,7 +139,15 @@ func (us *User) ValidOtp(email string, token string) (user *models.User, err err
 		return
 	}
 
-	if !totp.Validate(token, user.OtpSecret) {
+	if user.OtpLastValid == otpTimeStepCount(time.Now()) {
+		err = pufferpanel.ErrInvalidCredentials
+		return
+	}
+
+	if totp.Validate(token, user.OtpSecret) {
+		user.OtpLastValid = otpTimeStepCount(time.Now())
+		us.DB.Save(user)
+	} else {
 		// check recovery codes
 		rc := &models.RecoveryCode{
 			UserId: user.ID,
