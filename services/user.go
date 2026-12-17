@@ -128,6 +128,11 @@ func (us *User) ValidOtp(email string, token string) (user *models.User, err err
 		return
 	}
 
+	if !user.OtpActive {
+		err = pufferpanel.ErrInvalidCredentials
+		return
+	}
+
 	if !totp.Validate(token, user.OtpSecret) {
 		// check recovery codes
 		rc := &models.RecoveryCode{
