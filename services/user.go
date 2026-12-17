@@ -118,7 +118,7 @@ func otpTimeStepCount(t time.Time) uint64 {
 	return uint64(math.Floor(float64(t.UTC().Unix()) / float64(30)))
 }
 
-func (us *User) ValidOtp(email string, token string) (user *models.User, err error) {
+func (us *User) ValidOtp(email string, token string, shouldLockOut bool) (user *models.User, err error) {
 	user = &models.User{
 		Email: email,
 	}
@@ -159,6 +159,16 @@ func (us *User) ValidOtp(email string, token string) (user *models.User, err err
 			err = res.Error
 		}
 		if res.RowsAffected == 0 {
+			// if caller considers an invalid code a reason to not allow further
+			// attempts with the current code update the OtpLastValid field to make
+			// further guesses with this code fail even if correct
+			// this allows the api to lock an account out of totp attempts until
+			// the next code rollover to protect from spam guessing
+			if shouldLockOut {
+				user.OtpLastValid = otpTimeStepCount(time.Now())
+				us.DB.Save(user)
+			}
+
 			err = pufferpanel.ErrInvalidCredentials
 		}
 	}

@@ -45,6 +45,7 @@ func LoginPost(c *gin.Context) {
 		userSession := sessions.Default(c)
 		userSession.Set("user", result.User.Email)
 		userSession.Set("time", time.Now().Unix())
+		userSession.Set("otpAttempts", 0)
 		userSession.Set("passkeyLogin", sessionDataJson)
 		err = userSession.Save()
 		if response.HandleError(c, err, http.StatusInternalServerError) {
@@ -69,8 +70,13 @@ func OtpPost(c *gin.Context) {
 	}
 
 	userSession := sessions.Default(c)
+	if userSession.Get("user") == nil {
+		response.HandleError(c, pufferpanel.ErrInvalidCredentials, http.StatusBadRequest)
+		return
+	}
 	email := userSession.Get("user").(string)
 	timestamp := userSession.Get("time").(int64)
+	attempts := userSession.Get("otpAttempts").(int)
 
 	if email == "" {
 		response.HandleError(c, pufferpanel.ErrInvalidSession, http.StatusBadRequest)
@@ -84,7 +90,17 @@ func OtpPost(c *gin.Context) {
 		return
 	}
 
-	user, err := us.ValidOtp(email, request.Token)
+	lockout := attempts >= 5
+	user, err := us.ValidOtp(email, request.Token, lockout)
+	if errors.Is(err, pufferpanel.ErrInvalidCredentials) {
+		if lockout {
+			userSession.Clear()
+		} else {
+			userSession.Set("otpAttempts", attempts + 1)
+		}
+		userSession.Save()
+	}
+
 	if response.HandleError(c, err, http.StatusBadRequest) {
 		return
 	}

@@ -225,7 +225,7 @@ func regenerateOtpRecoveryCodes(c *gin.Context) {
 		return
 	}
 
-	_, err = us.ValidOtp(user.Email, request.Token)
+	_, err = us.ValidOtp(user.Email, request.Token, false)
 	if response.HandleError(c, err, http.StatusBadRequest) {
 		return
 	}
@@ -251,7 +251,7 @@ func disableOtp(c *gin.Context) {
 	user := c.MustGet("user").(*models.User)
 	token := c.Param("token")
 
-	_, err := us.ValidOtp(user.Email, token)
+	_, err := us.ValidOtp(user.Email, token, false)
 	if response.HandleError(c, err, http.StatusBadRequest) {
 		return
 	}
