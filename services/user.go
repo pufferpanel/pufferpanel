@@ -20,6 +20,7 @@ import (
 	"github.com/pufferpanel/pufferpanel/v3"
 	"github.com/pufferpanel/pufferpanel/v3/config"
 	"github.com/pufferpanel/pufferpanel/v3/models"
+	"github.com/pufferpanel/pufferpanel/v3/utils"
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 )
@@ -561,16 +562,22 @@ func (us *User) ValidatePasskeyLogin(email string, request *http.Request, sessio
 }
 
 func (us *User) DeletePasskey(userId uint, id string) error {
-	data := []byte(id)
-	out := make([]byte, base64.RawURLEncoding.DecodedLen(len(data)))
-	_, err := base64.RawURLEncoding.Decode(out, data)
+	data, err := utils.ConvertToBase64String(id)
 	if err != nil {
 		return err
 	}
 
 	model := &models.WebauthnCredential{
-		ID:     out,
-		UserId: userId,
+		ID: data,
+	}
+	err = us.DB.Where(model).First(model).Error
+
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil
+	}
+
+	if model.UserId != userId {
+		return nil
 	}
 
 	return us.DB.Delete(model).Error

@@ -76,7 +76,7 @@ func Test_fileServer_Chmod(t *testing.T) {
 		filepath string
 	}
 
-	var tests = []test{}
+	var tests []test
 
 	for _, v := range standardFiles {
 		tests = append(tests, test{
@@ -475,12 +475,10 @@ func Test_fileServer_WriteFile(t *testing.T) {
 		content []byte
 		mode    os.FileMode
 	}
-	tests := []struct {
+	var tests []struct {
 		name    string
 		args    args
 		wantErr assert.ErrorAssertionFunc
-	}{
-		// TODO: Add test cases.
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

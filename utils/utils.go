@@ -6,6 +6,13 @@ import (
 	"reflect"
 )
 
+func ConvertToBase64String(data string) ([]byte, error) {
+	d := []byte(data)
+	out := make([]byte, base64.RawURLEncoding.DecodedLen(len(d)))
+	_, err := base64.RawURLEncoding.Decode(out, d)
+	return out, err
+}
+
 func GenerateRandomString(n int) (string, error) {
 	b := make([]byte, n)
 	_, err := rand.Read(b)

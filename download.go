@@ -2,8 +2,10 @@ package pufferpanel
 
 import (
 	"crypto"
+	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,17 +15,32 @@ import (
 	"github.com/pufferpanel/pufferpanel/v3/utils"
 )
 
-func DownloadFile(url string, fs files.FileServer, fileName string, env *Environment) error {
-	target, err := fs.Create(fileName)
-	defer utils.Close(target)
+func DownloadFile(downloadUrl string, fs files.FileServer, fileName string, env *Environment) error {
+	env.DisplayToConsole(true, "Downloading: "+downloadUrl+"\n")
+
+	response, err := HttpGet(downloadUrl)
+	defer utils.CloseResponse(response)
 	if err != nil {
 		return err
 	}
 
-	env.DisplayToConsole(true, "Downloading: "+url+"\n")
+	if fileName == "" {
+		//if we didn't get a filename, use the http response to figure it out instead
+		//this comes from the header "Content-Disposition", but worse case is it's just the end of the URL
+		fileName = parseDispositionHeader(response.Header.Get("Content-Disposition"))
 
-	response, err := HttpGet(url)
-	defer utils.CloseResponse(response)
+		if fileName == "" {
+			u, _ := url.Parse(downloadUrl)
+			fileName = filepath.Base(u.Path)
+
+			if fileName == "" {
+				return errors.New("could not determine filename to write to")
+			}
+		}
+	}
+
+	target, err := fs.Create(fileName)
+	defer utils.Close(target)
 	if err != nil {
 		return err
 	}
@@ -32,7 +49,7 @@ func DownloadFile(url string, fs files.FileServer, fileName string, env *Environ
 	return err
 }
 
-func DownloadFileToCache(url, fileName string) error {
+func DownloadFileToCache(downloadUrl, fileName string) error {
 	parent := filepath.Dir(fileName)
 	err := files.CacheFS.MkdirAll(parent, 0755)
 	if err != nil && !os.IsExist(err) {
@@ -45,9 +62,9 @@ func DownloadFileToCache(url, fileName string) error {
 		return err
 	}
 
-	logging.Info.Printf("Downloading: %s\n", url)
+	logging.Info.Printf("Downloading: %s\n", downloadUrl)
 
-	response, err := HttpGet(url)
+	response, err := HttpGet(downloadUrl)
 	defer utils.CloseResponse(response)
 	if err != nil {
 		return err
@@ -57,9 +74,9 @@ func DownloadFileToCache(url, fileName string) error {
 	return err
 }
 
-func downloadFile(url string) (io.ReadCloser, error) {
-	logging.Info.Printf("Downloading: %s", url)
-	response, err := HttpGet(url)
+func downloadFile(downloadUrl string) (io.ReadCloser, error) {
+	logging.Info.Printf("Downloading: %s", downloadUrl)
+	response, err := HttpGet(downloadUrl)
 	if err != nil {
 		return nil, err
 	}
@@ -176,4 +193,20 @@ func DownloadViaMaven(downloadUrl string, env *Environment) (io.ReadCloser, erro
 	}
 
 	return Download(downloadUrl, expectedHash, crypto.SHA1, true, env)
+}
+
+func parseDispositionHeader(header string) string {
+	for v := range strings.SplitSeq(header, ";") {
+		v = strings.TrimSpace(v)
+
+		parts := strings.SplitN(v, "=", 2)
+		switch parts[0] {
+		case "filename":
+			{
+				return strings.Trim(parts[1], "\" ")
+			}
+		}
+	}
+
+	return ""
 }
