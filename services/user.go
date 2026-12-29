@@ -10,6 +10,7 @@ import (
 	"math"
 	"math/big"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -378,9 +379,14 @@ func (us *User) DisableOtp(userId uint) error {
 }
 
 func (us *User) webAuthn() (*webauthn.WebAuthn, error) {
+	u, err := url.Parse(config.MasterUrl.Value())
+	if err != nil {
+		return nil, err
+	}
+
 	rpConfig := &webauthn.Config{
 		RPDisplayName: config.CompanyName.Value(),
-		RPID:          strings.TrimPrefix(config.MasterUrl.Value(), "https://"),
+		RPID:          u.Hostname(),
 		RPOrigins:     []string{config.MasterUrl.Value()},
 	}
 
