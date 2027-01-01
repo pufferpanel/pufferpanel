@@ -365,7 +365,7 @@ func (d *Docker) createContainer(environment *pufferpanel.Environment, data puff
 	if containerMountSource != "" {
 		dir = filepath.Join(containerMountSource, "servers", environment.Server.Id())
 	} else {
-		dir = filepath.Join(environment.Server.GetFileServer().Prefix(), environment.Server.Id())
+		dir = environment.Server.GetFileServer().Prefix()
 	}
 
 	//convert root dir to a full path, so we can bind it
